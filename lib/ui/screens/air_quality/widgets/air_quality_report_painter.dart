@@ -1,7 +1,7 @@
 import 'dart:math';
 import 'dart:ui';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AirQualityReportPainter extends CustomPainter {
   AirQualityReportPainter({required this.value, super.repaint});

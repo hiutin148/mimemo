@@ -1,7 +1,7 @@
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mimemo/core/extension/extensions.dart';
-import 'package:mimemo/generated/assets.dart';
+import 'package:mimemo/generated/assets.gen.dart';
 import 'package:mimemo/models/entities/gradient_info/gradient_info.dart';
 import 'package:mimemo/models/entities/minute_color/minute_color.dart';
 
@@ -12,24 +12,30 @@ export 'overlay_loading.dart';
 abstract final class Utils {
   static String getIconAsset(int iconId) {
     return switch (iconId) {
-      1 => Assets.iconsSun,
-      2 || 3 || 4 || 5 => Assets.iconsSunSlowWind,
-      6 => Assets.iconsSunCloud,
-      7 || 8 => Assets.iconsCloud,
-      11 => Assets.iconsSlowWind,
-      12 || 18 => Assets.iconsCloudLittleRain,
-      13 || 14 => Assets.iconsSunCloudLittleRain,
-      15 || 16 => Assets.iconsCloudAngledRainZap,
-      17 => Assets.iconsSunCloudZap,
+      1 => Assets.icons.sun,
+      2 || 3 || 4 || 5 => Assets.icons.sunSlowWind,
+      6 => Assets.icons.sunCloud,
+      7 || 8 => Assets.icons.cloud,
+      11 => Assets.icons.slowWind,
+      12 || 18 => Assets.icons.cloudLittleRain,
+      13 || 14 => Assets.icons.sunCloudLittleRain,
+      15 || 16 => Assets.icons.cloudAngledRainZap,
+      17 => Assets.icons.sunCloudZap,
       // TODO
-      _ => Assets.iconsSun,
+      _ => Assets.icons.sun,
     };
   }
 
-  static GradientInfo getProgressiveDbzGradient(double progress, List<MinuteColor> colors) {
+  static GradientInfo getProgressiveDbzGradient(
+    double progress,
+    List<MinuteColor> colors,
+  ) {
     // 1. Xử lý các trường hợp đặc biệt
     if (colors.isEmpty || progress <= 0) {
-      return const GradientInfo([Colors.transparent, Colors.transparent], [0.0, 1.0]);
+      return const GradientInfo(
+        [Colors.transparent, Colors.transparent],
+        [0.0, 1.0],
+      );
     }
     final clampedProgress = progress.clamp(0.0, 1.0);
 
@@ -49,7 +55,10 @@ abstract final class Utils {
 
     // Nếu dBZ quá nhỏ, gần như bằng 0, trả về màu trong suốt
     if (maxDbzForProgress <= minDbz) {
-      return const GradientInfo([Colors.transparent, Colors.transparent], [0.0, 1.0]);
+      return const GradientInfo(
+        [Colors.transparent, Colors.transparent],
+        [0.0, 1.0],
+      );
     }
 
     final gradientColors = <Color>[];
@@ -71,9 +80,14 @@ abstract final class Utils {
         }
       } else {
         // Khi đã vượt qua, lấy màu của vùng chứa maxDbzForProgress
-        final lastRelevantColor = colors.lastWhereOrNull(
-                (c) => (c.startDbz ?? 0.0) <= maxDbzForProgress
-        )?.hex?.hexToColor ?? gradientColors.last;
+        final lastRelevantColor =
+            colors
+                .lastWhereOrNull(
+                  (c) => (c.startDbz ?? 0.0) <= maxDbzForProgress,
+                )
+                ?.hex
+                ?.hexToColor ??
+            gradientColors.last;
 
         gradientColors.add(lastRelevantColor);
         gradientRawStops.add(maxDbzForProgress);

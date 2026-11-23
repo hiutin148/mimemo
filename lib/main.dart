@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mimemo/common/blocs/main/main_cubit.dart';
 import 'package:mimemo/common/utils/utils.dart';
 import 'package:mimemo/core/const/consts.dart';
@@ -22,9 +24,7 @@ final RouteObserver<ModalRoute<void>> routeObserver =
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await Supabase.initialize(
     url: Config.supabaseUrl,
     publishableKey: Config.supabaseAnonKey,
@@ -36,7 +36,7 @@ void main() async {
 }
 
 class WeatherApp extends StatelessWidget {
-  WeatherApp({super.key});
+  new({super.key});
 
   final _appRouter = AppRouter();
 
@@ -64,11 +64,15 @@ class WeatherApp extends StatelessWidget {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          theme: AppTheme.themeData,
+          theme: AppTheme.of(AppColors.skyThemes[1]),
           routerConfig: _appRouter.config(
             navigatorObservers: () => [routeObserver],
           ),
           debugShowCheckedModeBanner: false,
+          builder: (context, child) {
+            // ignore: deprecated_member_use
+            return MaterialUiCompatibilityBridge(child: child!);
+          },
         ),
       ),
     );

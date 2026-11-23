@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mimemo/core/const/consts.dart';
 
 class AppRefreshIndicator extends StatelessWidget {

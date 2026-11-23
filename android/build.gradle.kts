@@ -1,3 +1,13 @@
+plugins {
+    id("org.jetbrains.kotlin.plugin.compose") version "2.4.10"
+}
+
+buildscript {
+    dependencies {
+        classpath("org.jetbrains.kotlin.plugin.compose:org.jetbrains.kotlin.plugin.compose.gradle.plugin:2.4.10")
+    }
+}
+
 allprojects {
     repositories {
         google()

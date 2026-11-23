@@ -1,28 +1,25 @@
-// bottom_nav_screen.dart
 import 'dart:async';
 
 import 'package:auto_route/auto_route.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:gap/gap.dart';
-import 'package:geolocator/geolocator.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mimemo/common/blocs/main/main_cubit.dart';
+import 'package:mimemo/core/const/app_spacing.dart';
+import 'package:mimemo/core/const/app_text_style.dart';
 import 'package:mimemo/core/const/consts.dart';
+import 'package:mimemo/core/extension/context_extension.dart';
+import 'package:mimemo/generated/assets.gen.dart';
 import 'package:mimemo/locator.dart';
 import 'package:mimemo/main.dart';
-import 'package:mimemo/models/enums/load_status.dart';
 import 'package:mimemo/repositories/current_condition_repository.dart';
 import 'package:mimemo/repositories/forecast_repository.dart';
 import 'package:mimemo/router/app_router.gr.dart';
 import 'package:mimemo/ui/screens/bottom_nav/bottom_nav_cubit.dart';
 import 'package:mimemo/ui/screens/daily/daily_cubit.dart';
-import 'package:mimemo/ui/screens/daily/daily_screen.dart';
 import 'package:mimemo/ui/screens/home/home_cubit.dart';
-import 'package:mimemo/ui/screens/home/home_screen.dart';
 import 'package:mimemo/ui/screens/hourly/hourly_cubit.dart';
-import 'package:mimemo/ui/screens/hourly/hourly_screen.dart';
-import 'package:mimemo/ui/screens/radar/radar_screen.dart';
-import 'package:mimemo/ui/widgets/error_view.dart';
 
 @RoutePage()
 class BottomNavScreen extends StatefulWidget {
@@ -32,15 +29,65 @@ class BottomNavScreen extends StatefulWidget {
   State<BottomNavScreen> createState() => _BottomNavScreenState();
 }
 
+class BottomNavView extends StatefulWidget {
+  const BottomNavView({super.key});
+
+  @override
+  State<BottomNavView> createState() => _BottomNavViewState();
+}
+
 class _BottomNavScreenState extends State<BottomNavScreen>
     with RouteAware, WidgetsBindingObserver {
+  static const _refreshThreshold = Duration(minutes: 15);
   late final DailyCubit _dailyCubit;
   late final MainCubit _mainCubit;
   late final HomeCubit _homeCubit;
-  late final HourlyCubit _hourlyCubit;
 
+  late final HourlyCubit _hourlyCubit;
   DateTime? _lastFetchTime;
-  static const _refreshThreshold = Duration(minutes: 15);
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (_) => BottomNavCubit()),
+        BlocProvider.value(value: _homeCubit),
+        BlocProvider.value(value: _dailyCubit),
+        BlocProvider.value(value: _hourlyCubit),
+      ],
+      child: const BottomNavView(),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    if (state == AppLifecycleState.resumed) {
+      _checkAndRefreshData();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route != null) {
+      routeObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPopNext() {
+    super.didPopNext();
+    _checkAndRefreshData();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    routeObserver.unsubscribe(this);
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -66,44 +113,6 @@ class _BottomNavScreenState extends State<BottomNavScreen>
     _initialLoad();
   }
 
-  Future<void> _initialLoad() async {
-    _lastFetchTime = DateTime.now();
-    await _mainCubit.init();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final route = ModalRoute.of(context);
-    if (route != null) {
-      routeObserver.subscribe(this, route);
-    }
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    routeObserver.unsubscribe(this);
-    _dailyCubit.close();
-    _homeCubit.close();
-    _hourlyCubit.close();
-    super.dispose();
-  }
-
-  @override
-  void didPopNext() {
-    super.didPopNext();
-    _checkAndRefreshData();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    super.didChangeAppLifecycleState(state);
-    if (state == AppLifecycleState.resumed) {
-      _checkAndRefreshData();
-    }
-  }
-
   void _checkAndRefreshData() {
     if (_lastFetchTime == null ||
         DateTime.now().difference(_lastFetchTime!) > _refreshThreshold) {
@@ -112,76 +121,13 @@ class _BottomNavScreenState extends State<BottomNavScreen>
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return MultiBlocProvider(
-      providers: [
-        BlocProvider(create: (_) => BottomNavCubit()),
-        BlocProvider.value(value: _homeCubit),
-        BlocProvider.value(value: _dailyCubit),
-        BlocProvider.value(value: _hourlyCubit),
-      ],
-      child: const BottomNavView(),
-    );
+  Future<void> _initialLoad() async {
+    _lastFetchTime = DateTime.now();
+    await _mainCubit.init();
   }
-}
-
-class BottomNavView extends StatefulWidget {
-  const BottomNavView({super.key});
-
-  @override
-  State<BottomNavView> createState() => _BottomNavViewState();
 }
 
 class _BottomNavViewState extends State<BottomNavView> {
-  late final List<Widget> _screens;
-
-  @override
-  void initState() {
-    super.initState();
-    _screens = const [
-      HomeScreen(),
-      HourlyScreen(),
-      DailyScreen(),
-      RadarScreen(),
-    ];
-  }
-
-  Widget _buildBody(MainState state, int bottomNavIndex) {
-    if (state.loadStatus == LoadStatus.failure) {
-      switch (state.errorType) {
-        case MainErrorType.locationPermissionDenied:
-          return ErrorView(
-            message: state.errorMessage!,
-            buttonText: 'Mở Cài Đặt Quyền',
-            onAction: Geolocator.openAppSettings,
-          );
-        case MainErrorType.locationServiceDisabled:
-          return ErrorView(
-            message: state.errorMessage!,
-            buttonText: 'Bật GPS',
-            onAction: Geolocator.openLocationSettings,
-          );
-        case MainErrorType.networkError:
-        default:
-          return ErrorView(
-            message: state.errorMessage ?? 'Lỗi không xác định',
-            buttonText: 'Thử lại',
-            onAction: () => context.read<MainCubit>().refresh(),
-          );
-      }
-    }
-
-    if (state.loadStatus == LoadStatus.loading && state.positionInfo == null) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
-    return IndexedStack(
-      index: bottomNavIndex,
-      children: _screens,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<MainCubit, MainState>(
@@ -202,95 +148,165 @@ class _BottomNavViewState extends State<BottomNavView> {
                 ? ', ${positionInfo!.parentCity!.localizedName}'
                 : '';
 
-            return Scaffold(
-              appBar: AppBar(
-                backgroundColor: AppColors.surface,
-                iconTheme: const IconThemeData(color: Colors.white),
-                centerTitle: true,
-                bottom: PreferredSize(
-                  preferredSize: const Size.fromHeight(0.5),
-                  child: Container(
-                    color: AppColors.whiteBorderColor,
-                    height: 0.5,
-                  ),
-                ),
-                title: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onTap: () {
-                    context.pushRoute(
-                      SearchLocationRoute(homeCubit: context.read<HomeCubit>()),
-                    );
-                  },
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.location_on,
-                        color: Colors.white,
-                        size: 20,
-                      ),
-                      const Gap(4),
-                      Text(
-                        '$position$city',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const Gap(4),
-                      const Icon(
-                        Icons.keyboard_arrow_down,
-                        color: Colors.white,
-                        size: 20,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            return AutoTabsScaffold(
+              extendBody: true,
+              routes: const [
+                HomeRoute(),
+                HourlyRoute(),
+                DailyRoute(),
+                RadarRoute(),
+              ],
               drawer: const SizedBox.shrink(),
-              body: _buildBody(state, bottomNavState),
-              bottomNavigationBar: Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.1),
-                      blurRadius: 10,
-                      offset: const Offset(0, -2),
-                    ),
-                  ],
-                ),
-                child: BottomNavigationBar(
-                  currentIndex: bottomNavState,
-                  onTap: (index) =>
-                      context.read<BottomNavCubit>().switchTab(index),
-                  type: BottomNavigationBarType.fixed,
-                  elevation: 0,
-                  items: const [
-                    BottomNavigationBarItem(
-                      icon: Icon(Icons.home),
-                      label: 'Current',
-                    ),
-                    BottomNavigationBarItem(
-                      icon: Icon(Icons.schedule),
-                      label: 'Hourly',
-                    ),
-                    BottomNavigationBarItem(
-                      icon: Icon(Icons.calendar_today),
-                      label: 'Daily',
-                    ),
-                    BottomNavigationBarItem(
-                      icon: Icon(Icons.radar),
-                      label: 'Radar',
-                    ),
-                  ],
-                ),
-              ),
+              bottomNavigationBuilder: (context, tabsRouter) =>
+                  CustomBottomNavBar(
+                    currentIndex: tabsRouter.activeIndex,
+                    onItemTap: tabsRouter.setActiveIndex,
+                  ),
             );
           },
         );
       },
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+  }
+}
+
+class CustomBottomNavBar extends StatelessWidget {
+  const new({required this.currentIndex, required this.onItemTap, super.key});
+
+  final int currentIndex;
+  final void Function(int index) onItemTap;
+
+  static const double _tabHeight = 48;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 56,
+      margin: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        16 + MediaQuery.of(context).padding.bottom,
+      ),
+      padding: const EdgeInsets.all(AppSpacing.s4),
+      decoration: BoxDecoration(
+        color: context.colorSet?.raised ?? Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.1),
+            blurRadius: 10,
+            offset: const Offset(0, -2),
+          ),
+        ],
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Column(
+        mainAxisSize: .min,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final tabWidth = constraints.maxWidth / 4;
+              return Stack(
+                children: [
+                  AnimatedPositioned(
+                    left: currentIndex * tabWidth,
+                    top: 0,
+                    bottom: 0,
+                    duration: const Duration(milliseconds: 100),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color:
+                            Theme.of(context)
+                                .extension<AppColorSetExtension>()
+                                ?.colorSet
+                                .ink ??
+                            Colors.black,
+                        borderRadius: BorderRadius.circular(24),
+                      ),
+                      width: constraints.maxWidth / 4,
+                      height: _tabHeight,
+                    ),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _buildNavItem(
+                        context,
+                        Assets.icons.icMenuSun,
+                        'Today',
+                        currentIndex == 0,
+                        () => onItemTap(0),
+                      ),
+                      _buildNavItem(
+                        context,
+                        Assets.icons.icMenuForecast,
+                        'Forecast',
+                        currentIndex == 1,
+                        () => onItemTap(1),
+                      ),
+                      _buildNavItem(
+                        context,
+                        Assets.icons.icMemo,
+                        'Memo',
+                        currentIndex == 2,
+                        () => onItemTap(2),
+                      ),
+                      _buildNavItem(
+                        context,
+                        Assets.icons.icPin,
+                        'Location',
+                        currentIndex == 3,
+                        () => onItemTap(3),
+                      ),
+                    ],
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNavItem(
+    BuildContext context,
+    String svgPath,
+    String title,
+    bool isSelected,
+    VoidCallback onTap,
+  ) {
+    final colorSet = context.colorSet;
+    final color = !isSelected
+        ? colorSet?.ink ?? Colors.black
+        : colorSet?.background ?? Colors.white;
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: _tabHeight,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              SvgPicture.asset(
+                svgPath,
+                width: 20,
+                height: 20,
+                colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+              ),
+              Text(
+                title,
+                style: AppTextStyle.inter10Medium.copyWith(color: color),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

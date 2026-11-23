@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mimemo/ui/screens/air_quality/widgets/air_quality_report_painter.dart';
 
 class AirQualityReportChart extends StatelessWidget {

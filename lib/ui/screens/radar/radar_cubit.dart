@@ -28,7 +28,7 @@ class RadarCubit extends Cubit<RadarState> {
     try {
       final groupColors = groupBy<MinuteColor, String?>(
         mainCubit.state.minuteColors,
-        (color) => color.type,
+            (color) => color.type,
       );
 
       final timestamps = _generateTimestamps(state.currentMapType);
@@ -40,9 +40,7 @@ class RadarCubit extends Cubit<RadarState> {
           precipitationColors: groupColors,
           timestamps: timestamps,
           selectedTimestampIndex: lastIndex,
-          tileUrl: timestamps.isEmpty
-              ? _buildStaticTileUrl(state.currentMapType)
-              : _buildTileUrl(state.currentMapType, timestamps[lastIndex]),
+          tileLoadStatuses: const {},
         ),
       );
     } on Exception catch (e) {
@@ -63,22 +61,16 @@ class RadarCubit extends Cubit<RadarState> {
         timestamps: timestamps,
         selectedTimestampIndex: lastIndex,
         isPlaying: false,
-        tileUrl: timestamps.isEmpty
-            ? _buildStaticTileUrl(mapType)
-            : _buildTileUrl(mapType, timestamps[lastIndex]),
+        // Reset trạng thái load - RadarView sẽ nghe currentMapType đổi để
+        // xoá toàn bộ layer/source cũ trên map rồi preload lại bộ mới.
+        tileLoadStatuses: const {},
       ),
     );
   }
 
   void selectTimestampIndex(int index) {
     if (index < 0 || index >= state.timestamps.length) return;
-
-    emit(
-      state.copyWith(
-        selectedTimestampIndex: index,
-        tileUrl: _buildTileUrl(state.currentMapType, state.timestamps[index]),
-      ),
-    );
+    emit(state.copyWith(selectedTimestampIndex: index));
   }
 
   void togglePlay() {
@@ -92,7 +84,8 @@ class RadarCubit extends Cubit<RadarState> {
 
     emit(state.copyWith(isPlaying: true));
     _playTimer = Timer.periodic(_playInterval, (_) {
-      final next = (state.selectedTimestampIndex + 1) % state.timestamps.length;
+      final next =
+          (state.selectedTimestampIndex + 1) % state.timestamps.length;
       selectTimestampIndex(next);
     });
   }
@@ -102,6 +95,22 @@ class RadarCubit extends Cubit<RadarState> {
     if (state.isPlaying) {
       emit(state.copyWith(isPlaying: false));
     }
+  }
+
+  /// Gọi từ RadarView mỗi khi add/xoá layer trên map, để timeline UI biết
+  /// frame nào đang tải / đã sẵn sàng / lỗi.
+  void markTileStatus(int index, TileLoadStatus status) {
+    if (isClosed) return;
+    if (state.tileLoadStatuses[index] == status) return;
+    final updated = Map<int, TileLoadStatus>.from(state.tileLoadStatuses)
+      ..[index] = status;
+    emit(state.copyWith(tileLoadStatuses: updated));
+  }
+
+  void resetTileStatuses() {
+    if (isClosed) return;
+    if (state.tileLoadStatuses.isEmpty) return;
+    emit(state.copyWith(tileLoadStatuses: const {}));
   }
 
   List<DateTime> _generateTimestamps(AppMapType mapType) {
@@ -160,8 +169,8 @@ class RadarCubit extends Cubit<RadarState> {
     final endpoint = _endpointFor(mapType);
     return endpoint.needsDateTime
         ? endpoint.template.withDateTime(
-            _formatTimestamp(DateTime.now().toUtc()),
-          )
+      _formatTimestamp(DateTime.now().toUtc()),
+    )
         : endpoint.template;
   }
 
@@ -172,54 +181,62 @@ class RadarCubit extends Cubit<RadarState> {
   ({String template, bool needsDateTime}) _endpointFor(AppMapType mapType) {
     return switch (mapType) {
       AppMapType.radar || AppMapType.forecastEyePath => (
-        template: ApiClientEndpoints.radarEndpoint,
-        needsDateTime: true,
+      template: ApiClientEndpoints.radarEndpoint,
+      needsDateTime: true,
       ),
       AppMapType.clouds => (
-        template: ApiClientEndpoints.cloudSatelliteEndpoint,
-        needsDateTime: true,
+      template: ApiClientEndpoints.cloudSatelliteEndpoint,
+      needsDateTime: true,
       ),
       AppMapType.colorEnhancedClouds => (
-        template: '${ApiClientEndpoints.cloudSatelliteEndpoint}20',
-        needsDateTime: true,
+      template: '${ApiClientEndpoints.cloudSatelliteEndpoint}20',
+      needsDateTime: true,
       ),
       AppMapType.waterVapor => (
-        template: ApiClientEndpoints.waterVaporEndpoint,
-        needsDateTime: true,
+      template: ApiClientEndpoints.waterVaporEndpoint,
+      needsDateTime: true,
       ),
       AppMapType.temperature || AppMapType.temperatureForecast => (
-        template: ApiClientEndpoints.currentTemperatureEndpoint,
-        needsDateTime: true,
+      template: ApiClientEndpoints.currentTemperatureEndpoint,
+      needsDateTime: true,
       ),
       AppMapType.risk => (
-        template: ApiClientEndpoints.riskTropicalEndpoint,
-        needsDateTime: false,
+      template: ApiClientEndpoints.riskTropicalEndpoint,
+      needsDateTime: false,
       ),
       AppMapType.rainfallAmounts => (
-        template: ApiClientEndpoints.rainFallAmountsEndpoint,
-        needsDateTime: false,
+      template: ApiClientEndpoints.rainFallAmountsEndpoint,
+      needsDateTime: false,
       ),
       AppMapType.forecastedMaximumSustainedWinds => (
-        template: ApiClientEndpoints.maximumSustainedWindsEndpoint,
-        needsDateTime: false,
+      template: ApiClientEndpoints.maximumSustainedWindsEndpoint,
+      needsDateTime: false,
       ),
       AppMapType.forecastedMaximumWindGusts => (
-        template: ApiClientEndpoints.maximumWindGustsEndpoint,
-        needsDateTime: false,
+      template: ApiClientEndpoints.maximumWindGustsEndpoint,
+      needsDateTime: false,
       ),
       AppMapType.stormSurge => (
-        template: ApiClientEndpoints.stormSurgeEndpoint,
-        needsDateTime: false,
+      template: ApiClientEndpoints.stormSurgeEndpoint,
+      needsDateTime: false,
       ),
       AppMapType.watchesAndWarnings => (
-        template: ApiClientEndpoints.watchesAndWarningsEndpoint,
-        needsDateTime: false,
+      template: ApiClientEndpoints.watchesAndWarningsEndpoint,
+      needsDateTime: false,
       ),
     };
   }
 
+  /// Trả về tile url cho 1 "frame index":
+  /// - Map type có timeline (radar/clouds/temperature...): index ứng với
+  ///   timestamps[index].
+  /// - Map type tĩnh (risk/rainfall/...): timestamps rỗng, luôn coi là 1
+  ///   frame duy nhất ở index 0 dùng tile "hiện tại".
   String? tileUrlForIndex(int index) {
     final timestamps = state.timestamps;
+    if (timestamps.isEmpty) {
+      return index == 0 ? _buildStaticTileUrl(state.currentMapType) : null;
+    }
     if (index < 0 || index >= timestamps.length) return null;
     return _buildTileUrl(state.currentMapType, timestamps[index]);
   }

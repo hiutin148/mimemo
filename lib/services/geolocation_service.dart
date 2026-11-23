@@ -3,8 +3,8 @@ import 'package:mimemo/common/utils/logger.dart';
 
 /// Custom exception for location-related errors
 class LocationException implements Exception {
-
   const LocationException(this.message, this.type);
+
   final String message;
   final LocationErrorType type;
 
@@ -23,12 +23,15 @@ enum LocationErrorType {
 
 /// Simplified location service for getting current position
 class GeoLocationService {
-
   /// Default location settings
   static const LocationSettings _defaultSettings = LocationSettings(
     accuracy: LocationAccuracy.high,
     timeLimit: Duration(seconds: 30),
   );
+
+  Future<LocationPermission> requestPermission() {
+    return Geolocator.requestPermission();
+  }
 
   /// Get current position with error handling
   Future<Position> getCurrentPosition() async {
@@ -67,7 +70,6 @@ class GeoLocationService {
       return await Geolocator.getCurrentPosition(
         locationSettings: _defaultSettings,
       );
-
     } catch (e) {
       if (e is LocationException) rethrow;
       throw LocationException(

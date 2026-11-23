@@ -9,7 +9,7 @@ enum MainErrorType {
 }
 
 class MainState extends Equatable {
-  const MainState({
+  const new({
     this.loadStatus = LoadStatus.initial,
     this.positionInfo,
     this.minuteColors = const [],

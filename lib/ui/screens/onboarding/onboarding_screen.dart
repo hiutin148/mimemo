@@ -1,30 +1,43 @@
 import 'dart:async';
 
 import 'package:auto_route/auto_route.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:gap/gap.dart';
 import 'package:mimemo/common/blocs/main/main_cubit.dart';
 import 'package:mimemo/common/utils/utils.dart';
+import 'package:mimemo/core/const/app_colors.dart';
+import 'package:mimemo/core/const/app_text_style.dart';
+import 'package:mimemo/core/const/app_theme.dart';
 import 'package:mimemo/core/extension/context_extension.dart';
 import 'package:mimemo/core/extension/text_style_extension.dart';
+import 'package:mimemo/generated/assets.gen.dart';
 import 'package:mimemo/generated/l10n.dart';
 import 'package:mimemo/locator.dart';
 import 'package:mimemo/repositories/app_setting_repository.dart';
 import 'package:mimemo/router/app_router.gr.dart';
+import 'package:mimemo/services/geolocation_service.dart';
 import 'package:mimemo/ui/screens/onboarding/onboarding_cubit.dart';
 import 'package:mimemo/ui/widgets/app_button.dart';
 
-@RoutePage()
-class OnboardingScreen extends StatefulWidget {
-  const OnboardingScreen({super.key});
+class WelcomeData {
+  new({
+    required this.image,
+    required this.smallText,
+    required this.bigText,
+    required this.mediumText,
+  });
 
-  @override
-  State<OnboardingScreen> createState() => _OnboardingScreenState();
+  final String image;
+  final String smallText;
+  final String bigText;
+  final String mediumText;
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen> {
-  final PageController _pageController = PageController();
+@RoutePage()
+class OnboardingScreen extends StatelessWidget {
+  const new({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -32,111 +45,365 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       create: (context) => OnboardingCubit(
         appSettingRepository: locator<AppSettingRepository>(),
         mainCubit: context.read<MainCubit>(),
+        geoLocationService: locator<GeoLocationService>(),
       ),
-      child: Scaffold(
-        body: PageView(
-          controller: _pageController,
-          children: [
-            WelcomeScreen(onNext: _nextPage),
-            FeaturesScreen(onNext: _nextPage, onSkip: _skipToPermissions),
-            LocationPermissionScreen(onNext: _nextPage, onSkip: _nextPage),
-            NotificationPermissionScreen(onNext: _nextPage, onSkip: _nextPage),
-            const GetStartedScreen(),
-          ],
-        ),
-      ),
+      child: const OnboardingView(),
+    );
+  }
+}
+
+class OnboardingView extends StatefulWidget {
+  const new({super.key});
+
+  @override
+  State<OnboardingView> createState() => _OnboardingViewState();
+}
+
+class _OnboardingViewState extends State<OnboardingView> {
+  final PageController _pageController = PageController();
+  final _welcomeDataList = [
+    WelcomeData(
+      image: Assets.images.welcome1.path,
+      smallText: '01 / DỰ BÁO THEO TỪNG PHÚT',
+      bigText: 'Mưa tới từng phút',
+      mediumText: 'Biết mưa bắt đầu và tạnh lúc nào.\nRa ngoài đúng lúc, về nhà khô ráo.',
+    ),
+    WelcomeData(
+      image: Assets.images.welcome1.path,
+      smallText: '02 / NHẮC BẠN SỚM MỘT CHÚT',
+      bigText: 'Cảnh báo kịp thời',
+      mediumText:
+          'Sớm một chút trước mưa dông.\nĐủ thời gian đổi kế hoạch cho mình.',
+    ),
+    WelcomeData(
+      image: Assets.images.welcome1.path,
+      smallText: '03 / MỘT GHI NHỚ, CẢ NGÀY NHẸ',
+      bigText: 'Ghi nhớ thời tiết của bạn',
+      mediumText: 'Viết một lời nhắc, ghim vào Hôm nay.\nMimemo nhớ giúp những điều nhỏ.',
+    ),
+  ];
+
+  final _page = ValueNotifier<double>(0);
+
+  void _pageControllerListener() {
+    _page.value = _pageController.page ?? 0;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController.addListener(_pageControllerListener);
+  }
+
+  @override
+  void dispose() {
+    _pageController.removeListener(_pageControllerListener);
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder(
+      valueListenable: _page,
+      builder: (context, value, child) {
+        return BlocBuilder<OnboardingCubit, int>(
+          builder: (context, index) {
+            final colorSet = value == 1
+                ? AppColors.sky2
+                : switch (index) {
+                    0 => AppColors.sky2,
+                    1 => AppColors.sky3,
+                    2 => AppColors.sky0,
+                    _ => AppColors.sky0,
+                  };
+            return Scaffold(
+              backgroundColor: colorSet.background,
+              body: SafeArea(
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: .spaceBetween,
+                        children: [
+                          SvgPicture.asset(
+                            Assets.icons.logo,
+                            colorFilter: ColorFilter.mode(
+                              colorSet.ink,
+                              BlendMode.srcIn,
+                            ),
+                          ),
+                          if (value < 1)
+                            InkWell(
+                              onTap: _nextPage,
+                              child: Text(
+                                'Bỏ qua',
+                                style: AppTextStyle.inter13Medium.copyWith(
+                                  color: colorSet.ink,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: PageView(
+                        controller: _pageController,
+                        children: [
+                          WelcomeScreen(
+                            onNext: _nextPage,
+                            data: _welcomeDataList[index],
+                            colorSet: colorSet,
+                          ),
+                          NotificationPermissionScreen(
+                            onNext: _nextPage,
+                            onSkip: _nextPage,
+                          ),
+                          LocationPermissionScreen(
+                            onNext: () async {
+
+                            },
+                            onSkip: _nextPage,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 12,
+                        horizontal: 20,
+                      ),
+                      child: switch (value) {
+                        0 => _buildWelcomeFooter(index, colorSet),
+                        1 => _buildNotificationPermissionFooter(
+                          index,
+                          colorSet,
+                        ),
+                        2 => _buildLocationPermissionFooter(index, colorSet),
+                        _ => const SizedBox.shrink(),
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
   void _nextPage() {
-    _pageController.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.easeInOut);
-  }
-
-  void _skipToPermissions() {
-    _pageController.animateToPage(
-      2,
+    _pageController.nextPage(
       duration: const Duration(milliseconds: 300),
       curve: Curves.easeInOut,
+    );
+  }
+
+  Widget _buildWelcomeFooter(int index, AppColorSet colorSet) {
+    return Column(
+      spacing: 22,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ElevatedButton(
+          onPressed: () {
+            if (index < 2) {
+              context.read<OnboardingCubit>().nextWelcome();
+            } else {
+              _nextPage();
+            }
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: colorSet.ink,
+            foregroundColor: colorSet.background,
+          ),
+          child: Row(
+            spacing: 8,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(index < 2 ? 'Tiếp tục' : 'Bắt đầu cùng Mimemo'),
+              const Icon(Icons.arrow_forward),
+            ],
+          ),
+        ),
+        Text(
+          'Không quảng cáo. Chỉ những điều bạn cần.',
+          style: AppTextStyle.inter11Medium.copyWith(color: colorSet.ink),
+          textAlign: TextAlign.center,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildNotificationPermissionFooter(int index, AppColorSet colorSet) {
+    return Column(
+      spacing: 10,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ElevatedButton(
+          onPressed: () async {
+            _nextPage();
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: colorSet.ink,
+            foregroundColor: colorSet.background,
+          ),
+          child: const Row(
+            spacing: 8,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [Text('Bật thông báo'), Icon(Icons.arrow_forward)],
+          ),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            if (index < 2) {
+              context.read<OnboardingCubit>().nextWelcome();
+            } else {
+              _nextPage();
+            }
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: colorSet.raised,
+            foregroundColor: colorSet.ink,
+          ),
+          child: const Row(
+            spacing: 8,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [Text('Để sau'), Icon(Icons.arrow_forward)],
+          ),
+        ),
+        Text(
+          'Bạn có thể đổi quyền trong Cài đặt.',
+          style: AppTextStyle.inter11Medium.copyWith(color: colorSet.ink),
+          textAlign: TextAlign.center,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLocationPermissionFooter(int index, AppColorSet colorSet) {
+    Future<void> requestPermission(BuildContext context) async {
+      try {
+        await OverlayLoading.runWithLoading(
+          context,
+          () => context.read<OnboardingCubit>().requestLocationPermission(),
+        );
+      } on Exception catch (e) {
+        logger.e(e);
+      }
+    }
+
+    return Column(
+      spacing: 10,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ElevatedButton(
+          onPressed: () async {
+            await requestPermission(context);
+            context.read<OnboardingCubit>().setIsFirstOpen();
+            await OverlayLoading.runWithLoading(
+              context,
+                  () => context.read<MainCubit>().init(),
+            );
+            if (context.mounted) {
+              unawaited(
+                context.replaceRoute(const BottomNavRoute()),
+              );
+            }
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: colorSet.ink,
+            foregroundColor: colorSet.background,
+          ),
+          child: const Row(
+            spacing: 8,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text('Cho phép khi dùng ứng dụng'),
+              Icon(Icons.arrow_forward),
+            ],
+          ),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            if (index < 2) {
+              context.read<OnboardingCubit>().nextWelcome();
+            } else {
+              _nextPage();
+            }
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: colorSet.raised,
+            foregroundColor: colorSet.ink,
+          ),
+          child: const Row(
+            spacing: 8,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [Text('Chọn thủ công'), Icon(Icons.arrow_forward)],
+          ),
+        ),
+        Text(
+          'Bạn có thể đổi quyền trong Cài đặt.',
+          style: AppTextStyle.inter11Medium.copyWith(color: colorSet.ink),
+          textAlign: TextAlign.center,
+        ),
+      ],
     );
   }
 }
 
 class WelcomeScreen extends StatelessWidget {
-  const WelcomeScreen({required this.onNext, super.key});
+  const new({
+    required this.onNext,
+    required this.data,
+    required this.colorSet,
+    super.key,
+  });
 
   final VoidCallback onNext;
+  final WelcomeData data;
+  final AppColorSet colorSet;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Colors.white, Colors.black],
-        ),
-      ),
+      decoration: BoxDecoration(color: colorSet.background),
       child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+          padding: const EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 16,
+            bottom: 12,
+          ),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Gap(60),
               // AccuWeather Logo
-              Container(
-                width: 120,
-                height: 120,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.1),
-                      blurRadius: 20,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: Center(
-                  child: Text(
-                    'AccuWeather',
-                    style: context.textTheme.bodyMedium,
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              ),
-
-              const Spacer(),
+              Center(child: Image.asset(data.image)),
+              const Gap(20),
               Text(
-                S.of(context).welcomeTonaccuweather,
-                style: context.textTheme.headlineMedium?.w500.white,
-                textAlign: TextAlign.center,
+                data.smallText,
+                style: AppTextStyle.inter10Medium.copyWith(
+                  color: colorSet.muted,
+                ),
               ),
-
-              const Gap(16),
-
+              const Gap(12),
               Text(
-                S.of(context).getTheWorldsMostAccuratenweatherForecasts,
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.9),
-                  fontSize: 18,
-                  height: 1.4,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const Gap(16),
-
-              // Get Started Button
-              SizedBox(
-                width: double.infinity,
-                child: AppButton(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  onPressed: onNext,
-                  child: Text(S.of(context).getStarted, style: context.textTheme.bodyLarge?.w700),
+                data.bigText,
+                style: AppTextStyle.inter40Extrabold.copyWith(
+                  color: colorSet.ink,
                 ),
               ),
-
-              const Gap(40),
+              const Gap(12),
+              Text(
+                data.mediumText,
+                style: AppTextStyle.inter14Medium.copyWith(color: colorSet.ink),
+              ),
             ],
           ),
         ),
@@ -146,7 +413,7 @@ class WelcomeScreen extends StatelessWidget {
 }
 
 class FeaturesScreen extends StatelessWidget {
-  const FeaturesScreen({required this.onNext, required this.onSkip, super.key});
+  const new({required this.onNext, required this.onSkip, super.key});
 
   final VoidCallback onNext;
   final VoidCallback onSkip;
@@ -158,7 +425,11 @@ class FeaturesScreen extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Colors.white, Colors.black.withValues(alpha: 0.5), Colors.black],
+          colors: [
+            Colors.white,
+            Colors.black.withValues(alpha: 0.5),
+            Colors.black,
+          ],
         ),
       ),
       child: SafeArea(
@@ -214,9 +485,11 @@ class FeaturesScreen extends StatelessWidget {
                 width: double.infinity,
                 child: AppButton(
                   padding: const EdgeInsets.symmetric(vertical: 8),
-
                   onPressed: onNext,
-                  child: Text(S.of(context).continueT, style: context.textTheme.bodyLarge?.w700),
+                  child: Text(
+                    S.of(context).continueT,
+                    style: context.textTheme.bodyLarge?.w700,
+                  ),
                 ),
               ),
 
@@ -263,129 +536,87 @@ class FeaturesScreen extends StatelessWidget {
 }
 
 class LocationPermissionScreen extends StatelessWidget {
-  const LocationPermissionScreen({required this.onNext, required this.onSkip, super.key});
+  const new({required this.onNext, required this.onSkip, super.key});
 
   final VoidCallback onNext;
   final VoidCallback onSkip;
 
-  Future<void> _requestPermission(BuildContext context) async {
-    try {
-      await OverlayLoading.runWithLoading(context, () => context.read<MainCubit>().init());
-      onNext.call();
-    } on Exception catch (e) {
-      logger.e(e);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Colors.white, Colors.black.withValues(alpha: 0.5), Colors.black],
-        ),
-      ),
+      decoration: BoxDecoration(color: AppColors.sky0.background),
       child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+          padding: const EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 12,
+            bottom: 16,
+          ),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Gap(60),
-
-              // Location icon illustration
-              Container(
-                width: 150,
-                height: 150,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  shape: BoxShape.circle,
-                ),
-                child: const Center(child: Icon(Icons.location_on, size: 80, color: Colors.white)),
-              ),
-
-              const Gap(60),
-
               Text(
-                S.of(context).enableLocationAccess,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
+                'DỰ BÁO SÁT NƠI BẠN ĐỨNG',
+                style: AppTextStyle.inter10Medium.copyWith(
+                  color: AppColors.sky0.muted,
                 ),
-                textAlign: TextAlign.center,
               ),
-
+              const Gap(12),
+              const Text(
+                'Bầu trời nơi bạn đang ở.',
+                style: AppTextStyle.inter36Extrabold,
+              ),
+              const Gap(12),
+              const Text(
+                'Cho Mimemo biết vị trí để nhắc mưa\nvà dự báo đúng khu vực của bạn.',
+                style: AppTextStyle.inter14Medium,
+              ),
               const Gap(20),
-
-              Text(
-                S.of(context).allowAccuweatherToAccessYourLocationToProvideHyperlocalWeather,
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.9),
-                  fontSize: 16,
-                  height: 1.5,
-                ),
-                textAlign: TextAlign.center,
-              ),
-
-              const Gap(40),
-
-              // Benefits
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  children: [
-                    _buildBenefitItem(context, '🎯', S.of(context).preciseLocalForecasts),
-                    const Gap(12),
-                    _buildBenefitItem(context, '⚡', S.of(context).realtimeWeatherAlerts),
-                    const Gap(12),
-                    _buildBenefitItem(context, '🗺️', S.of(context).interactiveRadarMaps),
-                  ],
+              Center(
+                child: Assets.images.locationPermission.image(
+                  width: double.infinity,
+                  fit: BoxFit.cover,
                 ),
               ),
-
-              const Spacer(),
-
-              // Allow Location Button
-              SizedBox(
-                width: double.infinity,
-                child: AppButton(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-
-                  onPressed: () => _requestPermission(context),
-                  child: Text(
-                    S.of(context).allowLocationAccess,
-                    style: context.textTheme.bodyLarge?.w700,
+              const Gap(24),
+              Transform.rotate(
+                angle: -0.03,
+                child: Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: AppColors.sky0.note,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [
+                      const Text(
+                        'Chỉ khi bạn cho phép.',
+                        style: AppTextStyle.inter20Extrabold,
+                      ),
+                      Text(
+                        'Không theo dõi liên tục.\nKhông chia sẻ vị trí với bên khác.',
+                        style: AppTextStyle.inter12Medium.copyWith(
+                          color: AppColors.sky0.muted,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-
-              const Gap(40),
             ],
           ),
         ),
       ),
     );
   }
-
-  Widget _buildBenefitItem(BuildContext context, String emoji, String text) {
-    return Row(
-      children: [
-        Text(emoji, style: context.textTheme.titleLarge),
-        const Gap(12),
-        Text(text, style: context.textTheme.titleMedium?.white),
-      ],
-    );
-  }
 }
 
 class NotificationPermissionScreen extends StatelessWidget {
-  const NotificationPermissionScreen({required this.onNext, required this.onSkip, super.key});
+  const new({required this.onNext, required this.onSkip, super.key});
 
   final VoidCallback onNext;
   final VoidCallback onSkip;
@@ -400,218 +631,111 @@ class NotificationPermissionScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Colors.white, Colors.black54, Colors.black],
-        ),
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            children: [
-              const Gap(60),
-
-              // Notification bell illustration
-              Container(
-                width: 150,
-                height: 150,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  shape: BoxShape.circle,
+    return Theme(
+      data: AppTheme.of(AppColors.sky2),
+      child: Container(
+        decoration: BoxDecoration(color: AppColors.sky2.background),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 12,
+              bottom: 16,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'NHẮC ĐÚNG LÚC, KHÔNG LÀM PHIỀN',
+                  style: AppTextStyle.inter10Medium.copyWith(
+                    color: AppColors.sky2.muted,
+                  ),
                 ),
-                child: Center(
-                  child: Stack(
+                const Gap(12),
+                const Text(
+                  'Một lời nhắc, đúng lúc.',
+                  style: AppTextStyle.inter36Extrabold,
+                ),
+                const Gap(12),
+                const Text(
+                  'Để Mimemo nhắc trước cơn mưa,\ncảnh báo quan trọng và ghi nhớ đã ghim.',
+                  style: AppTextStyle.inter14Medium,
+                ),
+                const Gap(20),
+                Center(
+                  child: Assets.images.notificationPermission.image(
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+                const Gap(24),
+                Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: AppColors.sky2.surface,
+                  ),
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 8,
                     children: [
-                      const Icon(Icons.notifications, size: 80, color: Colors.white),
-                      Positioned(
-                        top: 15,
-                        right: 15,
-                        child: Container(
-                          width: 20,
-                          height: 20,
-                          decoration: const BoxDecoration(shape: BoxShape.circle),
-                          child: const Center(
-                            child: Text(
-                              '!',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                              ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Mưa sắp tới',
+                            style: AppTextStyle.inter13Medium.copyWith(
+                              color: AppColors.sky2.muted,
                             ),
                           ),
-                        ),
+                          Icon(
+                            Icons.check,
+                            size: 16,
+                            color: AppColors.sky2.ink,
+                          ),
+                        ],
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Cảnh báo mưa dông',
+                            style: AppTextStyle.inter13Medium.copyWith(
+                              color: AppColors.sky2.muted,
+                            ),
+                          ),
+                          Icon(
+                            Icons.check,
+                            size: 16,
+                            color: AppColors.sky2.ink,
+                          ),
+                        ],
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Ghi nhớ đã ghim',
+                            style: AppTextStyle.inter13Medium.copyWith(
+                              color: AppColors.sky2.muted,
+                            ),
+                          ),
+                          Icon(
+                            Icons.check,
+                            size: 16,
+                            color: AppColors.sky2.ink,
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-              ),
-
-              const Gap(60),
-
-              Text(
-                S.of(context).stayAlertPrepared,
-                style: context.textTheme.headlineMedium?.white.w700,
-                textAlign: TextAlign.center,
-              ),
-
-              const Gap(20),
-
-              Text(
-                S.of(context).onboarding_notificationMessage,
-                style: context.textTheme.titleMedium?.white,
-                textAlign: TextAlign.center,
-              ),
-
-              const Gap(40),
-
-              // Notification types
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  children: [
-                    _buildNotificationItem(context, '⚠️', S.of(context).severeWeatherAlerts),
-                    const Gap(12),
-                    _buildNotificationItem(context, '🌅', S.of(context).dailyWeatherSummary),
-                    const Gap(12),
-                    _buildNotificationItem(context, '🌧️', S.of(context).rainSnowNotifications),
-                  ],
-                ),
-              ),
-
-              const Spacer(),
-
-              // Enable Notifications Button
-              SizedBox(
-                width: double.infinity,
-                child: AppButton(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-
-                  onPressed: () => _initNotification(context),
-                  child: Text(
-                    S.of(context).enableNotifications,
-                    style: context.textTheme.bodyLarge?.w700,
-                  ),
-                ),
-              ),
-
-              const Gap(40),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
-
-  Widget _buildNotificationItem(BuildContext context, String emoji, String text) {
-    return Row(
-      children: [
-        Text(emoji, style: context.textTheme.titleLarge),
-        const Gap(12),
-        Text(text, style: context.textTheme.titleMedium?.white),
-      ],
-    );
-  }
-}
-
-class GetStartedScreen extends StatelessWidget {
-  const GetStartedScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Colors.white, Colors.black54, Colors.black],
-        ),
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            children: [
-              const Gap(80),
-
-              // Success checkmark
-              Container(
-                width: 150,
-                height: 150,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  shape: BoxShape.circle,
-                ),
-                child: const Center(child: Icon(Icons.check, size: 80, color: Colors.white)),
-              ),
-              const Gap(60),
-              Text(
-                S.of(context).youreAllSet,
-                style: context.textTheme.headlineLarge?.white.w700,
-                textAlign: TextAlign.center,
-              ),
-              const Gap(20),
-              Text(
-                S.of(context).welcome,
-                style: context.textTheme.titleMedium?.white,
-                textAlign: TextAlign.center,
-              ),
-              const Spacer(),
-              SizedBox(
-                width: double.infinity,
-                child: AppButton(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  onPressed: () async {
-                    context.read<OnboardingCubit>().setIsFirstOpen();
-                    await OverlayLoading.runWithLoading(
-                      context,
-                      () => context.read<MainCubit>().init(),
-                    );
-                    if (context.mounted) {
-                      unawaited(context.replaceRoute(const BottomNavRoute()));
-                    }
-                  },
-                  child: Text(
-                    S.of(context).startUsingApp,
-                    style: context.textTheme.bodyLarge?.w700,
-                  ),
-                ),
-              ),
-              const Gap(40),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class CloudPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.fill;
-
-    final path = Path()
-      // Cloud shape
-      ..addOval(Rect.fromCircle(center: const Offset(20, 30), radius: 15))
-      ..addOval(Rect.fromCircle(center: const Offset(35, 25), radius: 20))
-      ..addOval(Rect.fromCircle(center: const Offset(55, 25), radius: 18))
-      ..addOval(Rect.fromCircle(center: const Offset(75, 30), radius: 15))
-      ..addOval(Rect.fromCircle(center: const Offset(45, 40), radius: 25));
-
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(CustomPainter oldDelegate) => false;
 }

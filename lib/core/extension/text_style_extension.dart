@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 extension TextStyleExtension on TextStyle {
   TextStyle get w400 => copyWith(fontWeight: FontWeight.w400);

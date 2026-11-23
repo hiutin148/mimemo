@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:auto_route/auto_route.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mimemo/common/blocs/main/main_cubit.dart';
 import 'package:mimemo/core/const/consts.dart';
@@ -10,8 +11,9 @@ import 'package:mimemo/ui/screens/daily/widgets/daily_forecast_list.dart';
 import 'package:mimemo/ui/screens/daily/widgets/selected_day_detail.dart';
 import 'package:mimemo/ui/widgets/bottom_sheet_bar.dart';
 
+@RoutePage()
 class DailyScreen extends StatefulWidget {
-  const DailyScreen({super.key});
+  const new({super.key});
 
   @override
   State<DailyScreen> createState() => _DailyViewState();

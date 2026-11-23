@@ -14,7 +14,7 @@ import 'package:mimemo/repositories/position_repository.dart';
 part 'main_state.dart';
 
 class MainCubit extends BaseCubit<MainState> {
-  MainCubit({
+  new({
     required this._positionRepository,
     required this._forecastRepository,
     required this._notificationRepository,

@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AppIcon extends StatelessWidget {
-  const AppIcon({required this.icon, super.key, this.color, this.size = 24});
+  const new({required this.icon, super.key, this.color, this.size = 24});
 
   final String icon;
   final Color? color;
@@ -17,7 +17,9 @@ class AppIcon extends StatelessWidget {
           icon,
           width: size,
           height: size,
-          colorFilter: color != null ? ColorFilter.mode(color!, BlendMode.srcIn) : null,
+          colorFilter: color != null
+              ? ColorFilter.mode(color!, BlendMode.srcIn)
+              : null,
         ),
       ),
     );
